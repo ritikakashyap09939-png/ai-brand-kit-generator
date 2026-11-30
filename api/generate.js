@@ -27,7 +27,7 @@ function isAllowedOrigin(req) {
   const referer = req.headers.referer || '';
   const host = req.headers.host || '';
   const candidates = [origin, referer].filter(Boolean);
-  if (candidates.length === 0) return true; // allow non-browser/local tooling
+  if (candidates.length === 0) return true;
   return candidates.some((value) => {
     try {
       const url = new URL(value);
@@ -35,6 +35,7 @@ function isAllowedOrigin(req) {
       if (h === host) return true;
       if (h === 'localhost' || h.startsWith('localhost:') || h === '127.0.0.1' || h.startsWith('127.0.0.1:')) return true;
       if (h.endsWith('.vercel.app')) return true;
+      if (h.endsWith('.readyad.com') || h === 'readyad.com') return true;
       return false;
     } catch {
       return false;
@@ -56,7 +57,6 @@ function checkRateLimit(ip) {
   if (lastMinute >= 5) return { ok: false, retryAfter: 60 };
   if (entry.length >= 30) return { ok: false, retryAfter: 3600 };
   entry.push(now);
-  // light cleanup to avoid unbounded growth
   if (rateStore.size > 5000) {
     for (const [k, v] of rateStore) {
       if (!v.length || v[v.length - 1] < hourAgo) rateStore.delete(k);
@@ -123,7 +123,7 @@ function sanitizeStringArray(arr, count, maxLen, maxWords) {
       if (x.length > maxLen) return x.slice(0, maxLen).trim();
       return x;
     });
-  return out.length === count ? out : null;
+  return out.length >= 2 ? out : null;
 }
 
 function sanitizeFonts(fonts) {
@@ -149,8 +149,19 @@ function validateResult(data) {
   const palettes = sanitizePalettes(data?.palettes);
   const fonts = sanitizeFonts(data?.fonts);
   const voice = sanitizeVoice(data?.voice);
-  if (!taglines || !captions || palettes.length !== 3 || !fonts || !voice) return null;
-  return { taglines, palettes, fonts, voice, captions };
+
+  if (!taglines || !captions || palettes.length === 0) return null;
+
+  const defaultFonts = { heading: 'Inter', body: 'Inter', why: 'Clean, readable, works everywhere.' };
+  const defaultVoice = { adjectives: ['Professional', 'Friendly', 'Clear'], description: 'Approachable and trustworthy tone.' };
+
+  return {
+    taglines,
+    captions,
+    palettes,
+    fonts: fonts || defaultFonts,
+    voice: voice || defaultVoice,
+  };
 }
 
 function buildPrompt({ name, description, vibe, language }) {
@@ -225,8 +236,14 @@ async function callGemini(prompt, apiKey, signal) {
     err.errorMessage = 'EMPTY';
     throw err;
   }
+  let cleanText = text.trim();
+  if (cleanText.startsWith('```json')) {
+    cleanText = cleanText.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+  } else if (cleanText.startsWith('```')) {
+    cleanText = cleanText.replace(/^```\s*/, '').replace(/\s*```$/, '');
+  }
   try {
-    return JSON.parse(text);
+    return JSON.parse(cleanText);
   } catch (parseErr) {
     const err = new Error('PARSE');
     err.status = res.status;
@@ -264,18 +281,21 @@ module.exports = async function handler(req, res) {
   }
 
   if (!isAllowedOrigin(req)) {
+    console.error('[brandkit]', 'origin_blocked', 'origin=' + (req.headers.origin || 'none') + ' referer=' + (req.headers.referer || 'none'));
     return json(res, 403, { error: 'Forbidden' });
   }
 
   const ip = getClientIp(req);
   const rl = checkRateLimit(ip);
   if (!rl.ok) {
+    console.error('[brandkit]', 'rate_limited', 'ip=' + ip);
     res.setHeader('Retry-After', String(rl.retryAfter));
     return json(res, 429, { error: 'Too many requests. Please try again later.' });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
+    console.error('[brandkit]', 'validation_failed', 'missing_api_key');
     return json(res, 500, { error: 'Server busy hai, please dobara try karo' });
   }
 
@@ -313,12 +333,28 @@ module.exports = async function handler(req, res) {
     const raw = await callGeminiWithRetry(prompt, apiKey);
     const result = validateResult(raw);
     if (!result) {
-      console.error('[brandkit]', 200, 'VALIDATION_FAILED');
+      console.error('[brandkit]', 'validation_failed', 'insufficient_data');
       return json(res, 502, { error: 'Server busy hai, please dobara try karo' });
     }
     return json(res, 200, result);
-  } catch (_err) {
-    console.error('[brandkit]', _err.status, _err.errorMessage);
+  } catch (err) {
+    if (err && err.status) {
+      if (err.status === 429) {
+        console.error('[brandkit]', 'rate_limited', 'gemini_429');
+      } else if (err.message === 'UPSTREAM') {
+        console.error('[brandkit]', 'gemini_http_' + err.status, err.errorMessage);
+      } else if (err.message === 'TIMEOUT') {
+        console.error('[brandkit]', 'timeout', 'gemini_request_timeout');
+      } else if (err.message === 'PARSE') {
+        console.error('[brandkit]', 'bad_json', err.errorMessage);
+      } else if (err.message === 'EMPTY') {
+        console.error('[brandkit]', 'bad_json', 'empty_response');
+      } else {
+        console.error('[brandkit]', 'validation_failed', 'unknown_error');
+      }
+    } else {
+      console.error('[brandkit]', 'validation_failed', 'unknown_error');
+    }
     return json(res, 502, { error: 'Server busy hai, please dobara try karo' });
   }
 };
