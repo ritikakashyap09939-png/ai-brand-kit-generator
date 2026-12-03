@@ -31,7 +31,7 @@
 
   async function callAPI(payload) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 35000);
+    const timeout = setTimeout(() => controller.abort(), 70000);
 
     try {
       const res = await fetch('/api/generate', {
@@ -368,6 +368,7 @@
     const language = getSelectedRadio('language');
 
     setLoading(true);
+    showStatus('Creating your brand kit... this can take up to a minute', 'info');
 
     try {
       const data = await callAPI({ businessName, description, vibe, language });

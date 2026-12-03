@@ -9,10 +9,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:title" content="Free AI Brand Kit Generator | BrandKit AI">
+  <meta property="og:description" content="Get taglines, colours, fonts and logos for your business in 30 seconds.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="/og-image.png">
 </head>
 <body>
   <header>
-    <p>BrandKit AI</p>
+    <a href="/" aria-label="BrandKit AI home"><img src="/logo-light.svg" alt="BrandKit AI" class="site-logo"></a>
   </header>
 
   <main class="layout">
@@ -102,5 +114,57 @@
 
   <script src="logos.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="help.js" defer></script>
+
+  <button id="help-btn" type="button" aria-haspopup="dialog" aria-controls="help-modal" aria-expanded="false">? Help</button>
+  <div id="help-modal" class="help-overlay" hidden>
+    <div class="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <header class="help-header">
+        <h2 id="help-title">Help: How BrandKit AI works</h2>
+        <button id="help-close" type="button" aria-label="Close help">×</button>
+      </header>
+      <div class="help-content">
+        <section>
+          <h3>What this tool does</h3>
+          <p>BrandKit AI makes a starter brand kit for your business in about 30 seconds. You get taglines, colour palettes, fonts, logos, a brand voice and sample social media posts.</p>
+        </section>
+        <section>
+          <h3>How to use it</h3>
+          <ol>
+            <li>Type your business name.</li>
+            <li>Write one line about what your business does.</li>
+            <li>Pick a vibe: Modern, Luxury, Playful, Minimal or Bold.</li>
+            <li>Pick a language: English, Hindi or Hinglish.</li>
+            <li>Tap "Create my brand kit" and wait. It can take up to a minute.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>What you get</h3>
+          <ul>
+            <li><strong>Taglines:</strong> 3 short lines you can copy.</li>
+            <li><strong>Colour palettes:</strong> 3 sets of 5 colours, tap a colour to copy its code.</li>
+            <li><strong>Fonts:</strong> a heading font and a body font that go well together.</li>
+            <li><strong>Logos:</strong> 3 logo styles in your palette colours, download as SVG or PNG.</li>
+            <li><strong>Brand voice:</strong> how your brand should sound.</li>
+            <li><strong>Sample posts:</strong> 3 captions with hashtags.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Tips</h3>
+          <ul>
+            <li>Be specific in the description, for example "home bakery in Jaipur selling eggless cakes".</li>
+            <li>Try different vibes to see different results.</li>
+            <li>Tap another palette and the logos change colour.</li>
+            <li>Download the full kit as a JSON file with the button at the bottom.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Good to know</h3>
+          <p>The kit is made by AI, so treat it as a starting point. Check that your business name and logo are not already used by someone else before you start using them.</p>
+          <p>If you see 'Server busy', wait a minute and try again.</p>
+        </section>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

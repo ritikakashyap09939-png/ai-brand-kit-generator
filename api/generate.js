@@ -6,7 +6,7 @@ const LANGUAGES = new Set(['English', 'Hindi', 'Hinglish']);
 const ROLES = ['primary', 'secondary', 'accent', 'background', 'text'];
 const MAX_NAME = 60;
 const MAX_DESC = 150;
-const MAX_TAGLINE_WORDS = 8;
+const MAX_TAGLINE_WORDS = 6;
 
 const rateStore = globalThis.__brandKitRateStore || new Map();
 globalThis.__brandKitRateStore = rateStore;
@@ -181,11 +181,11 @@ Rules:
 - ${langRule}
 - Brand name ko bilkul jaisa diya gaya hai waise hi treat karo (badalna nahi).
 - Font names hamesha English mein aur sirf real Google Fonts ke naam.
-- taglines: exactly 3 items, each max 8 words.
-- palettes: exactly 3 items. Each item: { "name": string, "colors": [ { "role": "primary"|"secondary"|"accent"|"background"|"text", "hex": "#RRGGBB" } ] } with all 5 roles.
+- taglines: exactly 3 items, each max 6 words.
+- palettes: exactly 3 items. Each item: { "name": string (max 2 words), "colors": [ { "role": "primary"|"secondary"|"accent"|"background"|"text", "hex": "#RRGGBB" } ] } with all 5 roles.
 - fonts: { "heading": string, "body": string, "why": string } (why one short line).
-- voice: { "adjectives": [3 strings], "description": "one line" }.
-- captions: exactly 3 items, each 1-2 lines with relevant hashtags.
+- voice: { "adjectives": [3 strings], "description": "one short line" }.
+- captions: exactly 3 items, each max 20 words including hashtags.
 
 JSON schema:
 {
@@ -201,18 +201,22 @@ JSON schema:
 }`;
 }
 
-async function callGemini(prompt, apiKey, signal) {
+async function callGemini(prompt, apiKey, signal, useThinking = true) {
+  const body = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: 0.8,
+      maxOutputTokens: 1800,
+    },
+  };
+  if (useThinking) {
+    body.generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  }
   const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.8,
-        maxOutputTokens: 3000,
-      },
-    }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!res.ok) {
@@ -256,9 +260,9 @@ async function callGeminiWithRetry(prompt, apiKey) {
   let lastErr;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
+    const timer = setTimeout(() => controller.abort(), 40_000);
     try {
-      const parsed = await callGemini(prompt, apiKey, controller.signal);
+      const parsed = await callGemini(prompt, apiKey, controller.signal, true);
       clearTimeout(timer);
       return parsed;
     } catch (err) {
@@ -268,6 +272,17 @@ async function callGeminiWithRetry(prompt, apiKey) {
         lastErr = new Error('TIMEOUT');
         lastErr.errorMessage = 'Request timed out';
       }
+      const isThinkingError = err && err.message === 'UPSTREAM' && err.status === 400 && err.errorMessage && (err.errorMessage.includes('thinking') || err.errorMessage.includes('thinkingConfig'));
+      if (isThinkingError) {
+        try {
+          const parsed = await callGemini(prompt, apiKey, controller.signal, false);
+          return parsed;
+        } catch (retryErr) {
+          lastErr = retryErr;
+        }
+      }
+      const isRetryable = err && err.message === 'UPSTREAM' && (err.status === 429 || err.status === 503);
+      if (!isRetryable) throw err;
       if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
     }
   }
